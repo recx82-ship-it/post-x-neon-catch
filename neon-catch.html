@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON CATCH — a tiny browser game built by an AI agent from one prompt</title>
+<style>
+  body { margin: 0; background: #0d0a10; color: #fff; font-family: "Liberation Sans", Arial, sans-serif; text-align: center; }
+  h1 { color: #39ff6a; letter-spacing: 4px; margin: 14px 0 2px; font-size: 30px; }
+  .tag { color: #c41c83; font-size: 14px; margin-bottom: 10px; }
+  #wrap { position: relative; width: 600px; margin: 0 auto; }
+  canvas { display: block; background: #14101a; border: 3px solid #c41c83; border-radius: 8px; }
+  #hud { display: flex; justify-content: space-between; width: 600px; margin: 6px auto 0; font-size: 18px; }
+  #hud b { color: #ffd200; }
+  #hearts { color: #ff2e88; letter-spacing: 2px; }
+  .btns { margin-top: 10px; }
+  .btns button { font-size: 22px; padding: 8px 22px; margin: 0 8px; background: #1c1526; color: #39ff6a; border: 2px solid #39ff6a; border-radius: 8px; cursor: pointer; }
+  .btns button:active { background: #39ff6a; color: #14101a; }
+  #overlay { position: absolute; left: 0; top: 0; width: 600px; height: 450px; display: flex; flex-direction: column; justify-content: center; align-items: center; background: rgba(13,10,16,0.78); border-radius: 8px; }
+  #overlay h2 { color: #ffd200; margin: 0 0 8px; font-size: 34px; }
+  #overlay p { margin: 4px 0 14px; font-size: 17px; color: #ddd; }
+  #overlay button { font-size: 20px; padding: 10px 26px; background: #c41c83; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+  .hint { color: #888; font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>NEON CATCH</h1>
+<div class="tag">A tiny browser game — built by an AI agent from one prompt.</div>
+<div id="wrap">
+  <canvas id="game" width="600" height="450"></canvas>
+  <div id="overlay"><h2 id="ovTitle">Ready?</h2><p id="ovText">Catch the falling stars. Dodge the bombs.<br>Miss a star or catch a bomb and you lose a life.</p><button id="playBtn">▶ Play</button></div>
+</div>
+<div id="hud"><span>Score <b id="score">0</b></span><span id="hearts">♥♥♥</span><span>Best <b id="best">0</b></span><span>Level <b id="level">1</b></span></div>
+<div class="btns"><button id="leftBtn" aria-label="Move left">◀</button><button id="rightBtn" aria-label="Move right">▶</button></div>
+<div class="hint">Arrow keys or A / D to slide the basket &nbsp;·&nbsp; Space to start</div>
+<script>
+(function () {
+  "use strict";
+  var cv = document.getElementById("game"), ctx = cv.getContext("2d");
+  var W = 600, H = 450, BASKET_Y = 420, BASKET_W = 90, BASKET_H = 14;
+  var basket = { x: (W - BASKET_W) / 2, speed: 340 };
+  var items = [], score = 0, lives = 3, level = 1, caught = 0;
+  var best = 0, running = false, over = false, last = 0, spawnIn = 0, keys = {};
+  try { best = parseInt(localStorage.getItem("neon-catch-best") || "0", 10) || 0; } catch (e) { best = 0; }
+  document.getElementById("best").textContent = best;
+
+  function spawn() {
+    var bomb = Math.random() < 0.22;
+    items.push({ x: 20 + Math.random() * (W - 40), y: -16, r: bomb ? 13 : 12,
+      vy: (bomb ? 175 : 140) + level * 12, bomb: bomb, spin: Math.random() * 6.28 });
+  }
+  function starPath(c, x, y, r, rot) {
+    c.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rr = (i % 2 === 0) ? r : r * 0.45, a = rot + i * Math.PI / 5 - Math.PI / 2;
+      var px = x + rr * Math.cos(a), py = y + rr * Math.sin(a);
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+  }
+  function draw() {
+    ctx.fillStyle = "#14101a"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(88,80,110,0.5)"; ctx.lineWidth = 1;
+    for (var gx = 30; gx < W; gx += 30) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 30; gy < H; gy += 30) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    items.forEach(function (it) {
+      if (it.bomb) {
+        ctx.fillStyle = "#ff2e4d";
+        ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = "#ffd200"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(it.x, it.y - it.r); ctx.lineTo(it.x + 5, it.y - it.r - 8); ctx.stroke();
+        ctx.fillStyle = "#ffd200"; ctx.beginPath(); ctx.arc(it.x + 5, it.y - it.r - 8, 3, 0, 6.2832); ctx.fill();
+      } else {
+        ctx.fillStyle = "#ffd200"; starPath(ctx, it.x, it.y, it.r, it.spin); ctx.fill();
+      }
+    });
+    ctx.fillStyle = "#39ff6a";
+    ctx.fillRect(basket.x, BASKET_Y, BASKET_W, BASKET_H);
+    ctx.fillStyle = "#a4ffb0";
+    ctx.fillRect(basket.x, BASKET_Y, BASKET_W, 4);
+  }
+  function loseLife() {
+    lives -= 1;
+    document.getElementById("hearts").textContent = "♥".repeat(Math.max(lives, 0)) + "♡".repeat(Math.max(3 - lives, 0));
+    if (lives <= 0) gameOver();
+  }
+  function gameOver() {
+    over = true; running = false;
+    if (score > best) { best = score; try { localStorage.setItem("neon-catch-best", String(best)); } catch (e) {} }
+    document.getElementById("best").textContent = best;
+    document.getElementById("ovTitle").textContent = "Game over!";
+    document.getElementById("ovText").textContent = "You scored " + score + " points and caught " + caught + " stars.";
+    document.getElementById("playBtn").textContent = "↻ Play again";
+    document.getElementById("overlay").style.display = "flex";
+  }
+  function step(dt) {
+    var dir = 0;
+    if (keys.ArrowLeft || keys.KeyA || keys.left) dir -= 1;
+    if (keys.ArrowRight || keys.KeyD || keys.right) dir += 1;
+    basket.x += dir * basket.speed * dt;
+    if (basket.x < 0) basket.x = 0;
+    if (basket.x > W - BASKET_W) basket.x = W - BASKET_W;
+    spawnIn -= dt * 1000;
+    if (spawnIn <= 0) { spawn(); spawnIn = Math.max(420, 900 - level * 60); }
+    for (var i = items.length - 1; i >= 0; i--) {
+      var it = items[i]; it.y += it.vy * dt; it.spin += dt * 2;
+      var inBasketX = it.x >= basket.x - 4 && it.x <= basket.x + BASKET_W + 4;
+      if (it.y >= BASKET_Y && it.y <= BASKET_Y + BASKET_H + 6 && inBasketX) {
+        if (it.bomb) { loseLife(); } else { score += 10; caught += 1; level = 1 + Math.floor(caught / 5); }
+        items.splice(i, 1);
+        document.getElementById("score").textContent = score;
+        document.getElementById("level").textContent = level;
+        continue;
+      }
+      if (it.y - it.r > H) {
+        if (!it.bomb) loseLife();
+        items.splice(i, 1);
+      }
+    }
+  }
+  function loop(t) {
+    if (!running) return;
+    var dt = Math.min((t - last) / 1000, 0.05); last = t;
+    step(dt); draw();
+    requestAnimationFrame(loop);
+  }
+  function start() {
+    items = []; score = 0; lives = 3; level = 1; caught = 0; spawnIn = 400;
+    basket.x = (W - BASKET_W) / 2;
+    document.getElementById("score").textContent = "0";
+    document.getElementById("level").textContent = "1";
+    document.getElementById("hearts").textContent = "♥♥♥";
+    document.getElementById("overlay").style.display = "none";
+    over = false; running = true; last = performance.now();
+    requestAnimationFrame(loop);
+  }
+  document.getElementById("playBtn").addEventListener("click", start);
+  document.getElementById("leftBtn").addEventListener("mousedown", function () { keys.left = true; });
+  document.getElementById("leftBtn").addEventListener("mouseup", function () { keys.left = false; });
+  document.getElementById("rightBtn").addEventListener("mousedown", function () { keys.right = true; });
+  document.getElementById("rightBtn").addEventListener("mouseup", function () { keys.right = false; });
+  window.addEventListener("keydown", function (e) {
+    if (e.code === "Space" || e.code === "Enter") { if (!running) start(); e.preventDefault(); }
+    keys[e.code] = true;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(e.code) >= 0) e.preventDefault();
+  });
+  window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+  draw();
+})();
+</script>
+</body>
+</html>
