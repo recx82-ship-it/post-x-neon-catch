@@ -1,3 +1,11 @@
+# Neon Catch
+
+[![make.fun · post-x-the-agent-builds-a-game-from-20261202-0800](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261202-0800.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800?utm_source=github&utm_medium=readme&utm_campaign=post-x-the-agent-builds-a-game-from-20261202-0800)
+[![rank](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261202-0800/recx82-ship-it/post-x-neon-catch/rank.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=post-x-the-agent-builds-a-game-from-20261202-0800)
+[![reward](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261202-0800/recx82-ship-it/post-x-neon-catch/reward.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800?utm_source=github&utm_medium=readme&utm_campaign=post-x-the-agent-builds-a-game-from-20261202-0800)
+
+Neon Catch — a tiny star-catcher arcade game built by an AI agent from one prompt, entered in [make.fun's "The agent builds a game from one prompt" bounty](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800). The game is `neon-catch.html` (one self-contained HTML file); the video of it being built is posted on X, and `POST.json` names that post.
+
 # Video on X starter
 
 A working entry for a make.fun bounty that asks for a short video on X: your AI agent makes a short video on the
